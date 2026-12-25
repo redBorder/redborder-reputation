@@ -1,0 +1,15 @@
+# Weight of each score bin, by kind (as /usr/share/redborder-vortex/weights.yml).
+# A missing bin counts with 0.1.
+hash:
+  rt_virustotal: 0.5
+  rt_metascan: 0.5
+  fb_virustotal: 0.4
+  fb_metascan: 0.25
+  fb_clamscan: 0.25
+  fb_yara: 0.1
+ip:
+  rt_otx: 0.5
+  rt_metascan: 0.5
+url:
+  rt_virustotal: 0.5
+  rt_metascan: 0.5

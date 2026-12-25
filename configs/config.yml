@@ -1,0 +1,43 @@
+# redborder-reputation configuration. Chef (cookbook-rb-reputation) renders
+# this file on the managers; every missing value takes the default below.
+listen: 0.0.0.0:7777
+log_level: info
+# Same format as the weights.yml of redborder-vortex
+weights_file: /etc/redborder-reputation/weights.yml
+
+aerospike:
+  hosts:
+    - 127.0.0.1:3000
+  namespace: malware
+  timeout: 1s
+
+cache:
+  ttl: 2m
+  max_entries: 100000
+
+query:
+  default_timeout: 30s
+  max_timeout: 5m
+  max_items: 100
+  # How long the answer of the online providers is kept before an agile
+  # query asks them again
+  recheck: 168h
+
+lists:
+  # Oldest release an incremental request may start from (older: 404, full sync)
+  max_age: 24h
+  overlap: 1m
+
+providers:
+  concurrency: 16
+  timeout: 20s
+  # host:port or URL of the outbound proxy
+  proxy: ""
+  otx:
+    enabled: true
+    api_key: ""
+    score_per_pulse: 10
+  virustotal:
+    api_key: ""
+  metadefender:
+    api_key: ""
