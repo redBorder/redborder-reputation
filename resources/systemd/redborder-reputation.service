@@ -1,0 +1,23 @@
+[Unit]
+Description=redborder reputation service
+After=network-online.target aerospike.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=redborder-reputation
+Group=redborder-reputation
+ExecStart=/usr/bin/redborder-reputation -config /etc/redborder-reputation/config.yml
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=5s
+LimitNOFILE=65536
+SyslogIdentifier=redborder-reputation
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

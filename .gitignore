@@ -1,0 +1,5 @@
+/bin/
+/packaging/rpm/SOURCES/
+/packaging/rpm/pkgs/
+*.rpm
+coverage.out
