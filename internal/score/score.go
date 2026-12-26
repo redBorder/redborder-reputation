@@ -8,6 +8,8 @@
 //	fb_<loader>    file loaders (vortex)  -> g_fb_score
 //	rt_<provider>  online providers       -> g_rt_score
 //	sb_<sandbox>   sandboxes              -> g_sb_score
+//	ti_<source>    threat intelligence    -> g_ti_score
+//	               feeds of the webui (UpdateThreatIntelJob writes both)
 //
 // A section score is round(sum of bin * weight) over its bins with a value
 // > 0; a missing weight counts as 0.1, as in vortex. The global score is 100
@@ -39,7 +41,7 @@ const (
 const DefaultWeight = 0.1
 
 // Sections are the bin prefixes of the sections, in their g_<prefix>_score order.
-var Sections = []string{"fb", "rt", "sb"}
+var Sections = []string{"fb", "rt", "sb", "ti"}
 
 // Weights holds the weight of each bin, by kind (hash, ip, url).
 type Weights map[string]map[string]float64

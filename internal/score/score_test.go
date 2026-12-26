@@ -57,6 +57,8 @@ func TestGlobal(t *testing.T) {
 		{"only a score bin", map[string]any{"score": 42}, 42},
 		{"sections over the score bin", map[string]any{"score": 99, "g_fb_score": 10}, 10},
 		{"clean section", map[string]any{"g_rt_score": 0}, 0},
+		{"threat intelligence section", map[string]any{"g_fb_score": 10, "g_ti_score": 100}, 100},
+		{"white list over threat intelligence", map[string]any{"list_type": "white", "g_ti_score": 100}, Clean},
 	}
 	for _, c := range cases {
 		if got := Global(c.bins); got != c.want {
