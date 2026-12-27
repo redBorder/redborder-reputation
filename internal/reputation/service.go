@@ -140,7 +140,9 @@ func (s *Service) queryOne(ctx context.Context, it Item, opt Options) map[string
 	// The providers do not know internal ips: they score 0 and are not saved,
 	// unless they have a record (a list entry of the webui).
 	internal := it.Kind == providers.IP && providers.IsInternalIP(it.Value)
-	if !internal && s.needsProviders(bins, it.Kind, opt) {
+	// Without the record the providers are not asked: their scores would be saved
+	// over a record that is not known (the score of a list entry, of vortex...)
+	if err == nil && !internal && s.needsProviders(bins, it.Kind, opt) {
 		bins = s.askProviders(ctx, it, bins)
 	}
 	res := map[string]any{}

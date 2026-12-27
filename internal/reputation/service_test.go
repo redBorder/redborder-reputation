@@ -244,3 +244,46 @@ func TestInternalIPsAreNotSaved(t *testing.T) {
 		t.Errorf("an internal ip was saved: %v", bins)
 	}
 }
+
+// failingGets fails the reads of a set while fail is set
+type failingGets struct {
+	store.Store
+	set  string
+	fail atomic.Bool
+}
+
+func (f *failingGets) Get(ctx context.Context, set, key string) (store.Bins, error) {
+	if set == f.set && f.fail.Load() {
+		return nil, errors.New("timeout")
+	}
+	return f.Store.Get(ctx, set, key)
+}
+
+func TestUnreadableRecordIsNotOverwritten(t *testing.T) {
+	mem := store.NewMemory()
+	_ = mem.Put(context.Background(), "ipScores", "1.2.3.4", store.Bins{"list_type": "black", "score": 100})
+	st := &failingGets{Store: mem, set: "ipScores"}
+	st.fail.Store(true)
+	otx := &fakeProvider{name: "otx", kinds: map[string]bool{"ip": true}, scores: map[string]int{"1.2.3.4": 0}}
+	s := newService(st, otx)
+
+	for _, process := range []string{Agile, Complete} {
+		res := s.Query(context.Background(), []Item{{"ip", "1.2.3.4"}}, Options{Process: process})
+		if res[0]["score"] != score.Unknown {
+			t.Errorf("%s: without the record the score is unknown: %v", process, res[0])
+		}
+	}
+	if otx.calls.Load() != 0 {
+		t.Errorf("the providers must not be asked without the record: %d calls", otx.calls.Load())
+	}
+	bins, _ := mem.Get(context.Background(), "ipScores", "1.2.3.4")
+	if bins["score"] != 100 || len(bins) != 2 {
+		t.Errorf("the record must not change: %v", bins)
+	}
+	// once it can be read again, the list entry counts (nothing wrong was cached)
+	st.fail.Store(false)
+	res := s.Query(context.Background(), []Item{{"ip", "1.2.3.4"}}, Options{Process: Agile})
+	if res[0]["score"] != 100 {
+		t.Errorf("the list entry must count again: %v", res[0])
+	}
+}
