@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -49,7 +50,7 @@ func run(path string) error {
 		return err
 	}
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level(cfg.LogLevel)}))
-	log.Info("starting", "version", version, "listen", cfg.Listen, "aerospike", strings.Join(cfg.Aerospike.Hosts, ","))
+	log.Info("starting", "version", version, "listen", strings.Join(cfg.Listen, ","), "aerospike", strings.Join(cfg.Aerospike.Hosts, ","))
 
 	st, err := store.NewAerospike(cfg.Aerospike.Hosts, cfg.Aerospike.Namespace, cfg.Aerospike.Timeout)
 	if err != nil {
@@ -78,7 +79,6 @@ func run(path string) error {
 	defer stop()
 
 	srv := &http.Server{
-		Addr: cfg.Listen,
 		Handler: api.New(ctx, svc, api.Limits{
 			DefaultTimeout: cfg.Query.DefaultTimeout,
 			MaxTimeout:     cfg.Query.MaxTimeout,
@@ -99,8 +99,23 @@ func run(path string) error {
 		}
 	}()
 
-	errc := make(chan error, 1)
-	go func() { errc <- srv.ListenAndServe() }()
+	// One listener per address: the managers listen only in localhost and the
+	// sync network, not in the management one
+	listeners := make([]net.Listener, 0, len(cfg.Listen))
+	for _, addr := range cfg.Listen {
+		l, err := net.Listen("tcp", addr)
+		if err != nil {
+			for _, o := range listeners {
+				_ = o.Close()
+			}
+			return fmt.Errorf("listen %s: %w", addr, err)
+		}
+		listeners = append(listeners, l)
+	}
+	errc := make(chan error, len(listeners))
+	for _, l := range listeners {
+		go func() { errc <- srv.Serve(l) }()
+	}
 	select {
 	case err := <-errc:
 		if !errors.Is(err, http.ErrServerClosed) {

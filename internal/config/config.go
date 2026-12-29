@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"slices"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -11,7 +12,7 @@ import (
 
 // Config is the whole configuration file (/etc/redborder-reputation/config.yml).
 type Config struct {
-	Listen      string    `yaml:"listen"`
+	Listen      Addrs     `yaml:"listen"`
 	LogLevel    string    `yaml:"log_level"`
 	WeightsFile string    `yaml:"weights_file"`
 	Aerospike   Aerospike `yaml:"aerospike"`
@@ -19,6 +20,28 @@ type Config struct {
 	Query       Query     `yaml:"query"`
 	Lists       Lists     `yaml:"lists"`
 	Providers   Providers `yaml:"providers"`
+}
+
+// Addrs are the addresses the api listens on: one ("0.0.0.0:7777") or a list
+// (["127.0.0.1:7777", "10.0.0.1:7777"]), to listen only in some networks.
+type Addrs []string
+
+// UnmarshalYAML takes a single address or a list of them.
+func (a *Addrs) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		var s string
+		if err := n.Decode(&s); err != nil {
+			return err
+		}
+		*a = Addrs{s}
+		return nil
+	}
+	var l []string
+	if err := n.Decode(&l); err != nil {
+		return err
+	}
+	*a = l
+	return nil
 }
 
 // Aerospike is the connection to the cluster that keeps the scores.
@@ -83,7 +106,7 @@ type APIKey struct {
 // Default returns the configuration used for every missing value.
 func Default() Config {
 	return Config{
-		Listen:      "0.0.0.0:7777",
+		Listen:      Addrs{"0.0.0.0:7777"},
 		LogLevel:    "info",
 		WeightsFile: "/etc/redborder-reputation/weights.yml",
 		Aerospike: Aerospike{
@@ -123,7 +146,7 @@ func Load(path string) (Config, error) {
 // Validate checks the values that would break the service.
 func (c Config) Validate() error {
 	switch {
-	case c.Listen == "":
+	case len(c.Listen) == 0 || slices.Contains(c.Listen, ""):
 		return fmt.Errorf("listen is empty")
 	case len(c.Aerospike.Hosts) == 0:
 		return fmt.Errorf("aerospike.hosts is empty")
